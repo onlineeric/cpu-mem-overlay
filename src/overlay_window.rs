@@ -2,15 +2,17 @@
 //! no Alt+Tab entry, never focused, never minimized, always topmost.
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{COLORREF, HWND};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, IsIconic, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GetWindowLongPtrW, IsIconic, SetLayeredWindowAttributes, SetTimer, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW,
 };
 
 const ENFORCE_TIMER_ID: usize = 0x0C50;
 const ENFORCE_INTERVAL_MS: u32 = 1000;
+const FULLY_OPAQUE: u8 = 255;
 
 /// Starts a timer that re-applies the overlay behavior for the window's lifetime.
 ///
@@ -23,6 +25,7 @@ pub(crate) fn enforce_overlay_behavior(window: &impl HasWindowHandle) {
     // SAFETY: `hwnd` is a live window owned by this thread; Windows removes the
     // timer when the window is destroyed.
     unsafe {
+        apply_overlay_behavior(hwnd);
         SetTimer(
             hwnd,
             ENFORCE_TIMER_ID,
@@ -45,12 +48,25 @@ fn overlay_ex_style(current: u32) -> u32 {
 
 unsafe extern "system" fn on_enforce_timer(hwnd: HWND, _msg: u32, _timer_id: usize, _time: u32) {
     // SAFETY: Windows invokes this on the thread that owns `hwnd`, while it is alive.
-    // Failures are ignored because the next tick retries.
+    unsafe { apply_overlay_behavior(hwnd) };
+}
+
+/// Failures are ignored because the next timer tick retries.
+///
+/// # Safety
+/// `hwnd` must be a live window owned by the calling thread.
+unsafe fn apply_overlay_behavior(hwnd: HWND) {
+    // SAFETY: the caller guarantees `hwnd` is live and owned by this thread.
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let wanted = overlay_ex_style(current);
         if wanted != current {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted as isize);
+        }
+        if wanted & WS_EX_LAYERED.0 != 0 {
+            // winit makes click-through windows layered without setting their
+            // opacity, and Windows does not draw them until it is set.
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), FULLY_OPAQUE, LWA_ALPHA);
         }
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -70,7 +86,7 @@ unsafe extern "system" fn on_enforce_timer(hwnd: HWND, _msg: u32, _timer_id: usi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{WS_EX_LAYERED, WS_EX_TRANSPARENT};
+    use windows::Win32::UI::WindowsAndMessaging::WS_EX_TRANSPARENT;
 
     #[test]
     fn overlay_ex_style_adds_tool_window_and_no_activate() {

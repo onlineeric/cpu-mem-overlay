@@ -39,5 +39,6 @@ font_size = 12
 
 # Allow click-drag to reposition the overlay during the current session.
 # Drag positions are NOT persisted; relaunching restores anchor_position
-# (or its fallback). Default: false.
+# (or its fallback). When false, mouse clicks pass through the overlay to
+# whatever is underneath. Default: false.
 draggable = true

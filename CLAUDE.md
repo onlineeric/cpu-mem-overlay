@@ -26,7 +26,7 @@ All commands run from the repository root (`C:\repos\cpu-mem-overlay`). The plat
 | Lint | `cargo clippy --all-targets -- -D warnings` |
 | Format | `cargo fmt` |
 
-There is no in-app close affordance by design (FR-007). Stop the running overlay with `Ctrl+C` in the terminal or via Task Manager.
+Stop the running overlay with the tray icon's `Exit` menu item.
 
 ## Architecture
 
@@ -41,10 +41,13 @@ The current feature is structured across these concerns:
 5. **`src/app.rs`** — owns `OverlayApp` (`impl eframe::App`), window-size calculation, primary work-area corner helpers, optional drag handling, configured background/font colors, and elapsed-time-gated sampling. `update()` samples only when `refresh_interval` has elapsed, then schedules the next repaint with `ctx.request_repaint_after(...)`; mouse hover/movement must not accelerate metric reads.
 6. **`src/monitors.rs`** — enumerates monitor work areas with Win32 `EnumDisplayMonitors` / `GetMonitorInfoW` and provides the pure `is_on_any_work_area` overlap check for validating configured anchors.
 7. **`src/main.rs`** — loads config, computes window size and resolved startup position, builds `egui::ViewportBuilder`, and runs `eframe`.
+8. **`src/overlay_window.rs`** — a Win32 window timer that re-applies the tool-window/no-activate styles, layered opacity, and topmost order, and restores the window if minimized. It is a timer rather than part of `update()` because eframe stops calling `update()` while minimized and winit overwrites styles it does not track.
+9. **`src/osd_text.rs`** — RTSS-style bold, outlined text.
+10. **`src/tray.rs`** — tray icon with the `Exit` menu item.
 
-Window setup happens in `main()` via `egui::ViewportBuilder` with `.with_decorations(false)`, `.with_resizable(false)`, `.with_inner_size(compute_window_size(config.font_size))`, `.with_position(resolve_position(...))`, `.with_window_level(egui::WindowLevel::AlwaysOnTop)`, and `.with_transparent(true)`. The binary is built as a Windows GUI subsystem app (`#![cfg_attr(not(test), windows_subsystem = "windows")]`) so launching it from Explorer does not open a console.
+Window setup happens in `main()` via `egui::ViewportBuilder` with `.with_decorations(false)`, `.with_resizable(false)`, `.with_inner_size(compute_window_size(config.font_size))`, `.with_position(resolve_position(...))`, `.with_window_level(egui::WindowLevel::AlwaysOnTop)`, `.with_transparent(true)`, `.with_taskbar(false)`, `.with_active(false)`, and `.with_mouse_passthrough(!config.draggable)`. The binary is built as a Windows GUI subsystem app (`#![cfg_attr(not(test), windows_subsystem = "windows")]`) so launching it from Explorer does not open a console.
 
-Pure logic is unit-tested in each module (`config`, `color`, `sampler`, `monitors`, and `app`). GUI behavior (borderless, always-on-top, transparent background, font color, drag, taskbar-aware startup corners, and refresh cadence) is verified manually against `specs/002-overlay-config/contracts/ui-contract.md`; automated GUI testing remains out of scope.
+Pure logic is unit-tested in each module (`config`, `color`, `sampler`, `monitors`, `overlay_window`, `osd_text`, and `app`). GUI behavior (borderless, always-on-top, transparent background, font color, drag, taskbar-aware startup corners, and refresh cadence) is verified manually against `specs/002-overlay-config/contracts/ui-contract.md`; automated GUI testing remains out of scope.
 
 ## Spec Kit workflow
 
