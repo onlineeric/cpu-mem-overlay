@@ -7,7 +7,7 @@
 # field — no log, no on-screen error.
 
 # Refresh cadence in milliseconds. Positive integer >= 100. Default: 1000.
-refresh_interval_ms = 1000
+refresh_interval_ms = 500
 
 # Startup corner for the overlay when anchor_position is omitted or invalid.
 # Accepted values: "bottom_right", "bottom_left".

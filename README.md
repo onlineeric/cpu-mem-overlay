@@ -13,9 +13,55 @@ Written in Rust with [`eframe`/`egui`](https://github.com/emilk/egui) and [`sysi
 - Anchored by default to the bottom-right of the primary monitor's work area (taskbar-aware), with bottom-left available via config.
 - Fully configurable via a `cpu-mem-overlay.toml` file dropped next to the executable. All keys optional; missing or invalid values silently fall back to defaults.
 
+## Prerequisites
+
+You need Windows 11 x64 and:
+
+| Tool | Why it is needed |
+|------|------------------|
+| Rust 1.92 or newer (stable) | Compiles the project; includes `cargo`, Rust's build tool and package manager |
+| Visual Studio Build Tools with the **Desktop development with C++** workload | Provides the linker and Windows SDK that Rust uses on Windows |
+
+You don't need to install any Rust packages yourself. `cargo` downloads the ones listed in `Cargo.toml` on the first build, so that build needs an internet connection.
+
+### Step 1: Install the C++ build tools
+
+Skip this step if you already have Visual Studio with the **Desktop development with C++** workload. Otherwise, run this in PowerShell and accept the administrator prompt. It is a download of several GB.
+
+```powershell
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+To install it by hand instead, download **Build Tools for Visual Studio** from <https://visualstudio.microsoft.com/downloads/> and select **Desktop development with C++** in the installer.
+
+### Step 2: Install Rust
+
+```powershell
+winget install --id Rustlang.Rustup -e
+```
+
+Or download and run the installer from <https://rustup.rs>, accepting the default options.
+
+### Step 3: Check the installation
+
+Terminals that were already open don't know about Rust yet. Close them and open a **new** PowerShell window. If you use the terminal inside VS Code or another editor, close and reopen the whole editor, not just the terminal tab. Then run:
+
+```powershell
+rustup default stable
+rustc --version
+cargo --version
+```
+
+`rustc` should report 1.92 or newer. If it is older, run `rustup update stable`.
+
+### Troubleshooting
+
+- **`rustup` or `cargo` is not recognized**: the terminal was opened before Rust was installed. Restart it (and your editor, if the terminal is inside one). If it still fails, check that `%USERPROFILE%\.cargo\bin` is in your `PATH`.
+- **`linker 'link.exe' not found`**: the C++ workload from step 1 is missing. Run the Visual Studio Installer, choose **Modify**, and add it.
+
 ## Build & run
 
-Requires Rust (stable) on Windows 11 x64.
+Run these from the repository root:
 
 ```powershell
 cargo build --release
