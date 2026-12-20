@@ -9,8 +9,10 @@
 use std::time::{Duration, Instant};
 
 use eframe::{egui, App, Frame};
+use tray_icon::TrayIcon;
 
 use crate::config::{OverlayConfig, StartupPosition};
+use crate::osd_text::outlined_label;
 use crate::sampler::{format_line, MetricSnapshot, Sampler};
 
 pub(crate) const POSITION_MARGIN_PX: f32 = 12.0;
@@ -115,10 +117,12 @@ pub(crate) struct OverlayApp {
     last_sample_at: Instant,
     background: egui::Color32,
     font_color: egui::Color32,
+    /// Held so the icon stays in the notification area while the app runs.
+    _tray_icon: TrayIcon,
 }
 
 impl OverlayApp {
-    pub(crate) fn new(config: OverlayConfig) -> Self {
+    pub(crate) fn new(config: OverlayConfig, tray_icon: TrayIcon) -> Self {
         // Ensure the very first frame triggers a sample.
         let last_sample_at = Instant::now()
             .checked_sub(config.refresh_interval)
@@ -132,6 +136,7 @@ impl OverlayApp {
             last_sample_at,
             background: egui::Color32::from_rgba_unmultiplied(r, g, b, a),
             font_color: egui::Color32::from_rgba_unmultiplied(font_r, font_g, font_b, font_a),
+            _tray_icon: tray_icon,
         }
     }
 }
@@ -167,21 +172,17 @@ impl App for OverlayApp {
                     }
                 }
                 ui.vertical(|ui| {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(format_line("CPU", self.snapshot.cpu))
-                                .color(self.font_color)
-                                .size(self.config.font_size),
-                        )
-                        .selectable(false),
+                    outlined_label(
+                        ui,
+                        format_line("CPU", self.snapshot.cpu),
+                        self.config.font_size,
+                        self.font_color,
                     );
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(format_line("MEM", self.snapshot.memory))
-                                .color(self.font_color)
-                                .size(self.config.font_size),
-                        )
-                        .selectable(false),
+                    outlined_label(
+                        ui,
+                        format_line("MEM", self.snapshot.memory),
+                        self.config.font_size,
+                        self.font_color,
                     );
                 });
             });

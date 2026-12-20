@@ -4,7 +4,10 @@ mod app;
 mod color;
 mod config;
 mod monitors;
+mod osd_text;
+mod overlay_window;
 mod sampler;
+mod tray;
 
 use eframe::{egui, App};
 
@@ -27,7 +30,11 @@ fn main() -> eframe::Result<()> {
         .with_inner_size(window_size)
         .with_position(position)
         .with_window_level(egui::WindowLevel::AlwaysOnTop)
-        .with_transparent(true);
+        .with_transparent(true)
+        .with_taskbar(false)
+        .with_active(false)
+        // A click-through window receives no mouse input, so it could not be dragged.
+        .with_mouse_passthrough(!config.draggable);
 
     let options = eframe::NativeOptions {
         viewport,
@@ -37,7 +44,12 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "cpu-mem-overlay",
         options,
-        Box::new(move |_cc| Ok(Box::new(OverlayApp::new(config)) as Box<dyn App>)),
+        Box::new(move |cc| {
+            osd_text::install_bold_font(&cc.egui_ctx);
+            overlay_window::enforce_overlay_behavior(cc);
+            let tray_icon = tray::create_tray_icon(cc.egui_ctx.clone())?;
+            Ok(Box::new(OverlayApp::new(config, tray_icon)) as Box<dyn App>)
+        }),
     )
 }
 

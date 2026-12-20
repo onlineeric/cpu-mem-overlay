@@ -1,6 +1,6 @@
 [package]
 name = "cpu-mem-overlay"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 publish = false
 
@@ -18,6 +18,8 @@ windows = { version = "0.58", features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+raw-window-handle = "0.6"
+tray-icon = { version = "0.28", default-features = false }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
